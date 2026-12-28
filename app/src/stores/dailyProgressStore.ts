@@ -27,65 +27,62 @@ interface DailyProgressState {
   simulateSteps: (count: number) => Promise<void>
 }
 
-export const useDailyProgressStore = create<DailyProgressState>((set, get) => ({
-  healthAvailable: null,
-  authorized: false,
-  progress: { date: '', steps: 0, goalMet: false, drawCompleted: false },
-  loading: false,
-  error: null,
-
-  refresh: async () => {
+export const useDailyProgressStore = create<DailyProgressState>((set, get) => {
+  /** Runs a Health Connect task with the loading flag up, keeping any failure as the error to show. */
+  async function withLoading(task: () => Promise<void>) {
     set({ loading: true, error: null })
     try {
-      const available = await isHealthAvailable()
-      const authorized = available && (await isStepsAuthorized())
-      set({ healthAvailable: available, authorized })
+      await task()
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : String(err) })
+    } finally {
+      set({ loading: false })
+    }
+  }
 
-      if (authorized) {
-        const steps = await getTodaySteps()
-        const progress = await upsertTodaySteps(steps, useSettingsStore.getState().stepGoal)
-        set({ progress, loading: false })
+  return {
+    healthAvailable: null,
+    authorized: false,
+    progress: { date: '', steps: 0, goalMet: false, drawCompleted: false },
+    loading: false,
+    error: null,
+
+    refresh: () =>
+      withLoading(async () => {
+        const available = await isHealthAvailable()
+        const authorized = available && (await isStepsAuthorized())
+        set({ healthAvailable: available, authorized })
+        const progress = authorized
+          ? await upsertTodaySteps(await getTodaySteps(), useSettingsStore.getState().stepGoal)
+          : await getTodayProgress()
+        set({ progress })
         // Today's StepGoal may have just been met, which earns points.
-        void refreshPoints().catch(() => {})
-      } else {
-        const progress = await getTodayProgress()
-        set({ progress, loading: false })
-      }
-    } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err), loading: false })
-    }
-  },
+        if (authorized) void refreshPoints().catch(() => {})
+      }),
 
-  connect: async () => {
-    set({ loading: true, error: null })
-    try {
-      const granted = await requestStepsAuthorization()
-      set({ authorized: granted, loading: false })
-      if (granted) await get().refresh()
-    } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err), loading: false })
-    }
-  },
+    connect: () =>
+      withLoading(async () => {
+        const granted = await requestStepsAuthorization()
+        set({ authorized: granted })
+        if (granted) await get().refresh()
+      }),
 
-  draw: async () => {
-    const { progress } = get()
-    if (!canDraw(progress)) return
-    const species = pickRandomSpecies('animal', activeBiome())
-    await addCollectedEntry(species.id, 'draw', activeBiome())
-    await markDrawCompleted()
-    set({ progress: await getTodayProgress() })
-    // A Draw earns no points itself: the day's points come from meeting the StepGoal.
-    await useCollectionStore.getState().reveal(species, 0)
-  },
+    draw: async () => {
+      const { progress } = get()
+      if (!canDraw(progress)) return
+      const species = pickRandomSpecies('animal', activeBiome())
+      await addCollectedEntry(species.id, 'draw', activeBiome())
+      await markDrawCompleted()
+      set({ progress: await getTodayProgress() })
+      // A Draw earns no points itself: the day's points come from meeting the StepGoal.
+      await useCollectionStore.getState().reveal(species, 0)
+    },
 
-  simulateSteps: async (count) => {
-    set({ loading: true, error: null })
-    try {
-      await writeTestSteps(count)
-      set({ authorized: true })
-      await get().refresh()
-    } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err), loading: false })
-    }
-  },
-}))
+    simulateSteps: (count) =>
+      withLoading(async () => {
+        await writeTestSteps(count)
+        set({ authorized: true })
+        await get().refresh()
+      }),
+  }
+})
