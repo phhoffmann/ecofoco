@@ -35,6 +35,8 @@ v1 is the MVP loop (focus → plants, steps → animals, one permanent Collectio
 ### 4.2 Animal collection
 - Daily step goal (default 6,000), read via Health Connect (Android). Configurable in Settings.
 - Hitting the goal triggers **one Draw per day** for an animal from the current biome, weighted by rarity (common/rare/epic) — walking more doesn't let you farm more than one per day. The day is the device's local calendar day.
+- Steps are read when the app opens and whenever it comes back to the foreground, on any tab. Days missed since the last reading (up to 30) are read then too, against the current step goal, and earn their points. Days from before the first reading earn nothing.
+- A Draw not used by local midnight **expires**: a missed day recovers its points, never its Draw.
 - **Manual sighting log**: the user can add a plant or animal of the current biome manually, with no automatic validation in the MVP.
 - The Activity screen has a step simulator that writes test steps to Health Connect, so the Draw can be tested without walking. It is a development aid, to be removed before a public release (§6).
 

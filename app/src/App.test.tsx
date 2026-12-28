@@ -5,6 +5,7 @@ import './i18n'
 import App from './App'
 import { DEFAULT_DISPLAY_PREFERENCES } from './domain/types'
 import { useBiomeStore } from './stores/biomeStore'
+import { useDailyProgressStore } from './stores/dailyProgressStore'
 import { useFocusSessionStore } from './stores/focusSessionStore'
 import { useNavigationStore } from './stores/navigationStore'
 import { useSettingsStore } from './stores/settingsStore'
@@ -14,19 +15,30 @@ declare global {
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
+const { appStateListeners } = vi.hoisted(() => ({ appStateListeners: new Set<(isActive: boolean) => void>() }))
 vi.mock('./data/appLifecycle', () => ({
-  onAppStateChange: () => () => {},
+  onAppStateChange: (callback: (isActive: boolean) => void) => {
+    appStateListeners.add(callback)
+    return () => appStateListeners.delete(callback)
+  },
   canTellScreenOffFromAppSwitch: () => true,
   timeInOtherAppsMs: async () => 0,
 }))
 vi.mock('./data/collectionRepo', () => ({ listCollectedEntries: vi.fn().mockResolvedValue([]) }))
 vi.mock('./data/focusSessionRepo', () => ({}))
 vi.mock('./data/settingsRepo', () => ({}))
+vi.mock('./data/dailyProgressRepo', () => ({}))
+vi.mock('./data/stepProvider', () => ({}))
 // The Settings screen reads the real database; these tests only check that the shell navigates there.
 vi.mock('./screens/SettingsScreen', () => ({ SettingsScreen: () => <div data-testid="settings" /> }))
 vi.mock('@capacitor/app', () => ({
   App: { addListener: () => Promise.resolve({ remove: vi.fn() }) },
 }))
+
+beforeEach(() => {
+  appStateListeners.clear()
+  useDailyProgressStore.setState({ refresh: vi.fn().mockResolvedValue(undefined) })
+})
 
 describe('App while a focus session runs', () => {
   let container: HTMLDivElement
@@ -134,5 +146,49 @@ describe('App header points', () => {
     await act(async () => chip()!.click())
 
     expect(useNavigationStore.getState().tab).toBe('settings')
+  })
+})
+
+describe('App step recording', () => {
+  let root: Root
+  const refresh = () => useDailyProgressStore.getState().refresh
+  const setActive = (isActive: boolean) => act(async () => appStateListeners.forEach((listener) => listener(isActive)))
+
+  const renderApp = async (loadSettings: () => Promise<void>, loadBiomes: () => Promise<void>) => {
+    useSettingsStore.setState({ load: loadSettings, loaded: true, display: DEFAULT_DISPLAY_PREFERENCES })
+    useBiomeStore.setState({ load: loadBiomes, loaded: true, homeBiome: 'atlantic-forest', earned: 0, spent: 0 })
+    useFocusSessionStore.setState({ recover: vi.fn().mockResolvedValue(undefined), status: 'idle' })
+    useNavigationStore.setState({ tab: 'focus' })
+    root = createRoot(document.createElement('div'))
+    await act(async () => root.render(<App />))
+  }
+
+  afterEach(() => {
+    act(() => root.unmount())
+  })
+
+  it('reads steps on launch without opening Activity, once settings and Biomes are loaded', async () => {
+    let settingsLoaded = () => {}
+    let biomesLoaded = () => {}
+    await renderApp(
+      () => new Promise((resolve) => (settingsLoaded = resolve)),
+      () => new Promise((resolve) => (biomesLoaded = resolve)),
+    )
+
+    await act(async () => settingsLoaded())
+    expect(refresh()).not.toHaveBeenCalled()
+
+    await act(async () => biomesLoaded())
+    expect(refresh()).toHaveBeenCalledOnce()
+  })
+
+  it('reads steps again whenever the app comes back to the foreground, on any tab', async () => {
+    await renderApp(async () => {}, async () => {})
+
+    await setActive(false)
+    expect(refresh()).toHaveBeenCalledTimes(1)
+
+    await setActive(true)
+    expect(refresh()).toHaveBeenCalledTimes(2)
   })
 })

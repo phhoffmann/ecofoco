@@ -1,10 +1,5 @@
 import { Health } from '@capgo/capacitor-health'
-
-function startOfTodayIso(): string {
-  const d = new Date()
-  d.setHours(0, 0, 0, 0)
-  return d.toISOString()
-}
+import { localDayBounds } from './localDate'
 
 export async function isHealthAvailable(): Promise<boolean> {
   const { available } = await Health.isAvailable()
@@ -36,11 +31,14 @@ export async function writeTestSteps(count: number): Promise<void> {
   })
 }
 
-export async function getTodaySteps(): Promise<number> {
+/** Steps taken on one local calendar day; so far, if the day is today. */
+export async function getStepsOn(day: string): Promise<number> {
+  const { start, end } = localDayBounds(day)
+  const now = new Date()
   const { samples } = await Health.queryAggregated({
     dataType: 'steps',
-    startDate: startOfTodayIso(),
-    endDate: new Date().toISOString(),
+    startDate: start.toISOString(),
+    endDate: (end < now ? end : now).toISOString(),
     bucket: 'day',
     aggregation: 'sum',
   })

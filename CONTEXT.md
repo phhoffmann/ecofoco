@@ -75,15 +75,15 @@ _Avoid_: photo_ai (fine as the internal method value, but this is the concept na
 ### Activity tracking
 
 **StepGoal**:
-The fixed daily step-count threshold that, once met, makes the user eligible for a Draw.
-_Avoid_: DailyStepGoal (conflates the fixed threshold with the day's record — see DailyProgress)
+The daily step-count threshold, set by the user, that, once met, makes the user eligible for a Draw.
+_Avoid_: DailyStepGoal (conflates the threshold with the day's record — see DailyProgress)
 
 **DailyProgress**:
-The record of one local calendar day: steps taken, whether the StepGoal was met, and whether a Draw has already happened that day.
+The record of one local calendar day: steps taken, whether the StepGoal was met, and whether a Draw has already happened that day. A day missed since the last reading is recorded later, against the current StepGoal, and earns its Points but no Draw.
 _Avoid_: DailyStepGoal
 
 **Draw**:
-The event where one random Animal Species from the Current Biome is selected and added as a CollectedEntry, weighted by Rarity. Triggered at most once per day, when DailyProgress shows the StepGoal was met.
+The event where one random Animal Species from the Current Biome is selected and added as a CollectedEntry, weighted by Rarity. Triggered at most once per day, when DailyProgress shows the StepGoal was met. Expires unused at local midnight.
 _Avoid_: sorteio, roll, pull, lottery
 
 ### Garden
