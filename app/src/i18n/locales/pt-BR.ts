@@ -74,6 +74,12 @@ export const ptBR: typeof en = {
     joinedCollection: '{{name}} entrou na sua coleção.',
     plantAnother: 'Plantar outro',
   },
+  pointsChip: {
+    // CLDR puts 0 in Portuguese's "one" category; "0 ponto" reads wrong.
+    label_zero: '{{count}} pontos',
+    label_one: '{{count}} ponto',
+    label_other: '{{count}} pontos',
+  },
   timerPill: {
     label: 'Sessão de foco em andamento, faltam {{time}}. Ir para Foco.',
     focusing: 'Focando',
@@ -165,7 +171,7 @@ export const ptBR: typeof en = {
       hint: 'As recompensas vêm do seu bioma atual. Ganhe pontos para desbloquear biomas vizinhos.',
       points_one: '{{count}} ponto',
       points_other: '{{count}} pontos',
-      pointsHint: '+{{session}} por sessão de foco, +{{goal}} por meta de passos batida. Um vizinho custa {{cost}}.',
+      pointsHint: '+{{minute}} por minuto de foco, +{{goal}} por meta de passos batida. Um vizinho custa {{cost}}.',
       home: 'Casa',
       current: 'Atual',
       switch: 'Trocar',

@@ -72,6 +72,11 @@ export const en = {
     joinedCollection: '{{name}} joined your collection.',
     plantAnother: 'Plant another',
   },
+  pointsChip: {
+    label_zero: '{{count}} points',
+    label_one: '{{count}} point',
+    label_other: '{{count}} points',
+  },
   timerPill: {
     label: 'Focus session running, {{time}} left. Go to Focus.',
     focusing: 'Focusing',
@@ -163,7 +168,7 @@ export const en = {
       hint: 'Rewards come from your current biome. Earn points to unlock neighbouring biomes.',
       points_one: '{{count}} point',
       points_other: '{{count}} points',
-      pointsHint: '+{{session}} per focus session, +{{goal}} per step goal met. A neighbour costs {{cost}}.',
+      pointsHint: '+{{minute}} per focus minute, +{{goal}} per step goal met. A neighbour costs {{cost}}.',
       home: 'Home',
       current: 'Current',
       switch: 'Switch',

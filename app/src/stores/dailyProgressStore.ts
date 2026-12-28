@@ -11,7 +11,7 @@ import {
 import { canDraw } from '../domain/dailyProgress'
 import { pickRandomSpecies } from '../domain/draw'
 import type { DailyProgress } from '../domain/types'
-import { activeBiome } from './biomeStore'
+import { activeBiome, refreshPoints } from './biomeStore'
 import { useCollectionStore } from './collectionStore'
 import { useSettingsStore } from './settingsStore'
 
@@ -56,6 +56,8 @@ export const useDailyProgressStore = create<DailyProgressState>((set, get) => {
           ? await upsertTodaySteps(await getTodaySteps(), useSettingsStore.getState().stepGoal)
           : await getTodayProgress()
         set({ progress })
+        // Today's StepGoal may have just been met, which earns points.
+        if (authorized) void refreshPoints().catch(() => {})
       }),
 
     connect: () =>
@@ -69,7 +71,7 @@ export const useDailyProgressStore = create<DailyProgressState>((set, get) => {
       const { progress } = get()
       if (!canDraw(progress)) return
       const species = pickRandomSpecies('animal', activeBiome())
-      await addCollectedEntry(species.id, 'draw')
+      await addCollectedEntry(species.id, 'draw', activeBiome())
       await markDrawCompleted()
       set({ progress: await getTodayProgress() })
       // A Draw earns no points itself: the day's points come from meeting the StepGoal.

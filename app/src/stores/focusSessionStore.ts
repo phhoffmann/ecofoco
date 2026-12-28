@@ -7,13 +7,14 @@ import {
   getActiveFocusSession,
   markActiveFocusSessionBackgrounded,
   saveActiveFocusSession,
+  type SavedActiveFocusSession,
 } from '../data/focusSessionRepo'
-import { FOCUS_SESSION_POINTS } from '../domain/biome'
+import { focusSessionPoints } from '../domain/biome'
 import { pickRandomSpecies } from '../domain/draw'
 import { computeRemainingSeconds, hasLeftTooLong, LEAVE_GRACE_MS } from '../domain/focusSession'
 import { speciesById, type PlantArchetype, type Species } from '../domain/species'
-import type { ActiveFocusSession, FocusFailReason } from '../domain/types'
-import { activeBiome } from './biomeStore'
+import type { FocusFailReason } from '../domain/types'
+import { activeBiome, refreshPoints } from './biomeStore'
 import { useCollectionStore } from './collectionStore'
 
 /** Where the Focus screen is; a recorded FocusSession is only ever completed or failed. */
@@ -39,7 +40,7 @@ interface FocusSessionState {
 // even if the user never comes back.
 const AWAY_CHECK_INTERVAL_MS = 1_000
 
-let active: ActiveFocusSession | null = null
+let active: SavedActiveFocusSession | null = null
 // The session's end is written only after its start, so ending it can't be undone by a late save.
 let saving: Promise<void> = Promise.resolve()
 let tickHandle: ReturnType<typeof setInterval> | null = null
@@ -81,7 +82,7 @@ const IDLE = {
 
 export const useFocusSessionStore = create<FocusSessionState>((set, get) => {
   /** Runs the session's clock from its wall-clock start, whether just started or recovered. */
-  function run(session: ActiveFocusSession, species: Species) {
+  function run(session: SavedActiveFocusSession, species: Species) {
     clearTick()
     clearAwayCheck()
     active = session
@@ -111,18 +112,19 @@ export const useFocusSessionStore = create<FocusSessionState>((set, get) => {
       active = null
       await saving.catch(() => {})
       try {
-        await completeFocusSession(session)
+        await completeFocusSession({ ...session, biomeId: session.biomeId ?? activeBiome() })
       } catch {
         active = session
         return
       }
       set({ status: 'completed', resultSpecies: species })
-      await useCollectionStore.getState().reveal(species, FOCUS_SESSION_POINTS)
+      void refreshPoints().catch(() => {})
+      await useCollectionStore.getState().reveal(species, focusSessionPoints(session.plannedDurationSeconds))
     }, 250)
   }
 
   /** Shows the failure, then records it once any pending write of the session has landed. */
-  async function endFailed(session: ActiveFocusSession, reason: FocusFailReason) {
+  async function endFailed(session: SavedActiveFocusSession, reason: FocusFailReason) {
     // Flip the status before awaiting, so concurrent callers can't record the failure twice.
     set({ ...IDLE, status: 'failed', plannedDurationSeconds: session.plannedDurationSeconds, failReason: reason })
     await saving.catch(() => {})
@@ -134,8 +136,14 @@ export const useFocusSessionStore = create<FocusSessionState>((set, get) => {
 
     start: async (durationSeconds) => {
       // Drawn up front so the Sprout can grow into its shape; only collected if the session completes.
-      const species = pickRandomSpecies('plant', activeBiome())
-      const session = { startedAt: new Date().toISOString(), plannedDurationSeconds: durationSeconds, speciesId: species.id }
+      const biomeId = activeBiome()
+      const species = pickRandomSpecies('plant', biomeId)
+      const session = {
+        startedAt: new Date().toISOString(),
+        plannedDurationSeconds: durationSeconds,
+        speciesId: species.id,
+        biomeId,
+      }
       run(session, species)
       persist(() => saveActiveFocusSession(session))
       await saving
