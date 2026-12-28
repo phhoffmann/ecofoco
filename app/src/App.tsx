@@ -5,12 +5,14 @@ import { CelebrationOverlay } from './components/CelebrationOverlay'
 import { CollectionIcon, FootprintsIcon, MapPinIcon, SettingsIcon, SproutIcon } from './components/icons'
 import { PointsChip } from './components/PointsChip'
 import { TimerPill } from './components/TimerPill'
+import { onAppStateChange } from './data/appLifecycle'
 import { ActivityScreen } from './screens/ActivityScreen'
 import { BiomeSetupScreen } from './screens/BiomeSetupScreen'
 import { CollectionScreen } from './screens/CollectionScreen'
 import { FocusScreen } from './screens/FocusScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { useActiveBiome, useBiomeStore } from './stores/biomeStore'
+import { useDailyProgressStore } from './stores/dailyProgressStore'
 import { useFocusSessionStore } from './stores/focusSessionStore'
 import { TAB_IDS, useNavigationStore, type Tab } from './stores/navigationStore'
 import { useSettingsStore } from './stores/settingsStore'
@@ -30,14 +32,25 @@ function App() {
   const biomesLoaded = useBiomeStore((s) => s.loaded)
   const hasHomeBiome = useBiomeStore((s) => s.homeBiome !== null)
   const recoverSession = useFocusSessionStore((s) => s.recover)
+  const refreshSteps = useDailyProgressStore((s) => s.refresh)
   const biome = useActiveBiome()
 
   useEffect(() => {
-    void loadSettings()
-    void loadBiomes()
+    // Steps count on any tab: a StepGoal met without opening Activity still earns its Points. They wait
+    // for the Biomes too, whose load would otherwise overwrite the new balance with the old one.
+    void Promise.allSettled([loadSettings(), loadBiomes()]).then(refreshSteps)
     // A session the process was killed during resumes, or fails honestly if its time ran out.
     void recoverSession()
-  }, [loadSettings, loadBiomes, recoverSession])
+  }, [loadSettings, loadBiomes, recoverSession, refreshSteps])
+
+  // The user may have walked, or a day may have ended, while the app was in the background.
+  useEffect(
+    () =>
+      onAppStateChange((isActive) => {
+        if (isActive) void refreshSteps()
+      }),
+    [refreshSteps],
+  )
 
   // The palette in index.css follows the active Biome; onboarding keeps the default.
   useEffect(() => {

@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { ARCHETYPE_SPRITES } from '../components/gardenSprites'
 import { CheckIcon, FootprintsIcon, RefreshIcon, SparkleIcon } from '../components/icons'
 import { Button, Card, EmptyState, Overline } from '../components/ui'
-import { onAppStateChange } from '../data/appLifecycle'
 import type { AnimalArchetype } from '../domain/species'
 import { useDailyProgressStore } from '../stores/dailyProgressStore'
 import { useSettingsStore } from '../stores/settingsStore'
@@ -18,7 +17,7 @@ function SpriteArt({ archetype, className = '', style }: { archetype: AnimalArch
 export function ActivityScreen() {
   const { t, i18n } = useTranslation()
   const stepGoal = useSettingsStore((s) => s.stepGoal)
-  const { healthAvailable, authorized, progress, loading, error, refresh, connect, draw, simulateSteps } =
+  const { healthAvailable, authorized, progress, loading, drawing, error, refresh, connect, draw, simulateSteps } =
     useDailyProgressStore()
   const formatNumber = (n: number) => n.toLocaleString(i18n.language)
 
@@ -30,12 +29,9 @@ export function ActivityScreen() {
     </button>
   ) : null
 
-  // Re-read steps on open and whenever the app comes back to the foreground: the user walked meanwhile.
+  // Re-read steps on open; App does it on launch and whenever the app comes back to the foreground.
   useEffect(() => {
     void refresh()
-    return onAppStateChange((isActive) => {
-      if (isActive) void refresh()
-    })
   }, [refresh])
 
   if (healthAvailable === null) {
@@ -122,7 +118,7 @@ export function ActivityScreen() {
       </Card>
 
       {progress.goalMet && !progress.drawCompleted && (
-        <Button variant="primary" size="lg" icon={SparkleIcon} className="pop-in w-full" onClick={() => void draw()}>
+        <Button variant="primary" size="lg" icon={SparkleIcon} className="pop-in w-full" disabled={drawing} onClick={() => void draw()}>
           {t('activity.drawButton')}
         </Button>
       )}

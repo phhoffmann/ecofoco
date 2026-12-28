@@ -13,11 +13,16 @@ export interface EntryOrigin {
   focusSessionId?: string
 }
 
-export function insertCollectedEntry(entry: CollectedEntry, { biomeId, focusSessionId }: EntryOrigin) {
+/** With `onlyIf`, an SQL condition and its values, the entry is inserted only when the condition holds. */
+export function insertCollectedEntry(
+  entry: CollectedEntry,
+  { biomeId, focusSessionId }: EntryOrigin,
+  onlyIf: { condition: string; values: unknown[] } = { condition: '1', values: [] },
+) {
   return {
     statement: `INSERT INTO collected_entries
       (id, speciesId, collectedAt, method, biomeId, localDate, focusSessionId, pendingSync)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
+      SELECT ?, ?, ?, ?, ?, ?, ?, 1 WHERE ${onlyIf.condition}`,
     values: [
       entry.id,
       entry.speciesId,
@@ -26,6 +31,7 @@ export function insertCollectedEntry(entry: CollectedEntry, { biomeId, focusSess
       biomeId,
       localDateKey(new Date(entry.collectedAt)),
       focusSessionId ?? null,
+      ...onlyIf.values,
     ],
   }
 }

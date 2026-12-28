@@ -10,16 +10,6 @@ declare global {
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
-const { appStateListeners, unsubscribe } = vi.hoisted(() => ({
-  appStateListeners: [] as Array<(isActive: boolean) => void>,
-  unsubscribe: vi.fn(),
-}))
-vi.mock('../data/appLifecycle', () => ({
-  onAppStateChange: (callback: (isActive: boolean) => void) => {
-    appStateListeners.push(callback)
-    return unsubscribe
-  },
-}))
 vi.mock('../data/stepProvider', () => ({}))
 vi.mock('../data/dailyProgressRepo', () => ({}))
 vi.mock('../data/collectionRepo', () => ({}))
@@ -30,8 +20,6 @@ describe('ActivityScreen', () => {
   const refresh = vi.fn()
 
   beforeEach(() => {
-    appStateListeners.length = 0
-    unsubscribe.mockClear()
     refresh.mockReset().mockResolvedValue(undefined)
     useDailyProgressStore.setState({
       healthAvailable: true,
@@ -50,19 +38,16 @@ describe('ActivityScreen', () => {
     container.remove()
   })
 
-  it('refreshes steps when the app comes back to the foreground', () => {
-    expect(refresh).toHaveBeenCalledTimes(1)
-
-    act(() => appStateListeners.forEach((l) => l(false)))
-    expect(refresh).toHaveBeenCalledTimes(1)
-
-    act(() => appStateListeners.forEach((l) => l(true)))
-    expect(refresh).toHaveBeenCalledTimes(2)
+  it('refreshes steps when opened', () => {
+    expect(refresh).toHaveBeenCalledOnce()
   })
 
-  it('stops listening once the screen is left', () => {
-    act(() => root.unmount())
-    expect(unsubscribe).toHaveBeenCalled()
-    root = createRoot(container)
+  it('disables the Draw button while a Draw is being saved', () => {
+    const drawButton = () => [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Draw'))
+    act(() => useDailyProgressStore.setState((s) => ({ progress: { ...s.progress, goalMet: true }, drawing: false })))
+    expect(drawButton()?.disabled).toBe(false)
+
+    act(() => useDailyProgressStore.setState({ drawing: true }))
+    expect(drawButton()?.disabled).toBe(true)
   })
 })
